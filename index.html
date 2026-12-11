@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Peta 3D Interaktif KST Ir. H. Soekarno — BRIN Cibinong</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-display { font-family: 'Montserrat', sans-serif; }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .pin-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    .pin-label:hover {
+      transform: translate(-50%, -108%) scale(1.06);
+      z-index: 50 !important;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(200, 16, 46, 0.28); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(200, 16, 46, 0.55); }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.55; }
+    }
+    .pulse-dot { animation: pulseDot 1.6s infinite ease-in-out; }
+  </style>
+  <!-- Reliable UMD Three.js r128 with unpkg fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/three@0.128.0/build/three.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <!-- FULLSCREEN 3D CANVAS -->
+  <div id="canvas-container"></div>
+
+  <!-- FLOATING 3D PIN LABELS LAYER -->
+  <div id="labels-layer"></div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="fixed inset-0 z-50 bg-white/95 flex flex-col items-center justify-center gap-3 transition-opacity duration-500">
+    <div class="w-12 h-12 rounded-2xl bg-[#C8102E] text-white flex items-center justify-center shadow-lg animate-bounce">
+      <i class="fa-solid fa-cube text-xl"></i>
+    </div>
+    <p class="font-display font-extrabold text-slate-900 text-sm tracking-wide">MEMUAT PETA 3D BRIN CIBINONG...</p>
+    <p class="text-xs text-slate-500">5 OR • 21 Pusat Riset (SK Kepala BRIN No. 246/I/HK/2025)</p>
+  </div>
+
+  <!-- TOP-LEFT COMPACT TITLE, SK BADGE & LIVE BUS STATUS -->
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[calc(100vw-24px)] sm:max-w-lg pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto border-l-4 border-l-[#C8102E]">
+      <div class="w-9 h-9 rounded-xl bg-[#C8102E] text-white flex items-center justify-center shrink-0 shadow-sm">
+        <i class="fa-solid fa-map-location-dot text-base"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-display font-black text-xs sm:text-sm text-slate-900 tracking-tight leading-tight truncate">
+          PETA 3D KST IR. H. SOEKARNO — BRIN CIBINONG
+        </h1>
+        <p class="text-[10.5px] font-semibold text-slate-500 truncate">
+          DEMA FST UIN Syarif Hidayatullah Jakarta • Senin, 14 Desember 2026
+        </p>
+        <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-red-50 border border-red-200/80 text-[10px] font-extrabold text-[#C8102E]">
+          <i class="fa-solid fa-scale-balanced text-[9px]"></i>
+          <span>5 OR • 21 PR — SK Kepala BRIN No. 246/I/HK/2025 (22 Des 2025)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Bus Status Pill -->
+    <div id="bus-status-pill" class="glass-panel rounded-full px-3.5 py-1.5 inline-flex items-center gap-2 self-start pointer-events-auto shadow-md">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#C8102E] pulse-dot shrink-0"></span>
+      <span id="bus-status-text" class="text-[11px] font-bold text-slate-800 truncate max-w-[280px] sm:max-w-[380px]">
+        Bus UIN: Masuk via Pintu Masuk Jl. Raya Bogor
+      </span>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT COMPACT CONTROLS -->
+  <div class="fixed top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 max-w-[55vw]">
+    <button id="toggle-dir-btn" class="glass-panel hover:bg-[#C8102E] hover:text-white text-slate-800 px-3 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5">
+      <i class="fa-solid fa-sitemap text-[#C8102E]"></i>
+      <span>Daftar 5 OR & 21 PR</span>
+    </button>
+
+    <button id="toggle-labels-btn" class="glass-panel bg-[#C8102E] text-white px-3 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5" title="Tampilkan/Sembunyikan Label">
+      <i class="fa-solid fa-tags"></i>
+      <span class="hidden sm:inline">Label</span>
+    </button>
+
+    <!-- Lighting Switcher -->
+    <div class="glass-panel rounded-xl p-1 hidden md:flex items-center gap-0.5">
+      <button data-time="pagi" class="time-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Pagi</button>
+      <button data-time="siang" class="time-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#C8102E] text-white shadow-sm transition">Siang</button>
+      <button data-time="sore" class="time-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Sore</button>
+    </div>
+
+    <button id="photo-btn" class="glass-panel hover:bg-slate-900 hover:text-white text-slate-800 px-3 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5" title="Unduh Foto 3D (PNG)">
+      <i class="fa-solid fa-camera text-[#C8102E]"></i>
+      <span class="hidden sm:inline">Foto 3D</span>
+    </button>
+  </div>
+
+  <!-- COLLAPSIBLE LEFT DIRECTORY PANEL -->
+  <aside id="dir-panel" class="hidden fixed top-[128px] left-3 bottom-16 z-30 w-[325px] sm:w-[365px] max-w-[calc(100vw-24px)] glass-panel rounded-2xl flex flex-col overflow-hidden border-t-4 border-t-[#C8102E]">
+    <div class="p-3 bg-white/95 border-b border-slate-200/80 space-y-2 shrink-0">
+      <div class="flex items-center justify-between">
+        <span class="font-display font-extrabold text-xs text-slate-900 uppercase tracking-wider">Direktori 5 OR & 21 PR</span>
+        <button id="close-dir-btn" class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-[#C8102E] flex items-center justify-center text-xs">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- SK 246/I/HK/2025 Official Reference Box -->
+      <div class="rounded-xl bg-red-50/80 border border-red-200/80 p-2 text-[10.5px] text-slate-700 space-y-1">
+        <div class="font-extrabold text-[#C8102E] flex items-center justify-between">
+          <span><i class="fa-solid fa-file-signature mr-1"></i>SK Kepala BRIN No. 246/I/HK/2025</span>
+          <span class="text-[9.5px] bg-white px-1.5 py-0.5 rounded border border-red-200">22 Des 2025</span>
+        </div>
+        <p class="leading-snug text-[10px]">
+          Resmi <strong>5 OR (21 PR)</strong> ber-<em>home base</em> di KST Cibinong: ORHL (7), ORK (6), ORPP (5), OREI (2), ORKM (1).
+        </p>
+        <button id="toggle-ornm-note" class="text-[10px] font-bold text-[#C8102E] hover:underline flex items-center gap-1">
+          <i class="fa-solid fa-circle-info"></i> Kenapa kadang disebut 6 OR?
+        </button>
+        <div id="ornm-note-body" class="hidden pt-1 border-t border-red-200/70 text-[10px] text-slate-600 leading-snug">
+          Karena fasilitas fisik <strong>PR Biomassa & Bioproduk (ORNM)</strong> berada di Cibinong (eks Puslit Biomaterial LIPI), namun secara administratif pada SK 246/I/HK/2025 <em>home base</em>-nya tercatat di KST Serpong.
+        </div>
+      </div>
+
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input id="search-input" type="text" placeholder="Cari PR, OR (ORHL/ORK/OREI...), atau prodi FST..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#C8102E] focus:bg-white transition" />
+      </div>
+
+      <div class="flex flex-wrap gap-1">
+        <button data-filter="all" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-extrabold bg-[#C8102E] text-white transition">Semua (21 PR)</button>
+        <button data-filter="orhl" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">ORHL (7)</button>
+        <button data-filter="ork" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-pink-50 text-pink-700 hover:bg-pink-100 transition">ORK (6)</button>
+        <button data-filter="orpp" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 hover:bg-amber-100 transition">ORPP (5)</button>
+        <button data-filter="orei" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-red-50 text-[#C8102E] hover:bg-red-100 transition">OREI (2)</button>
+        <button data-filter="orkm" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-50 text-sky-700 hover:bg-sky-100 transition">ORKM (1)</button>
+        <button data-filter="fasilitas" class="filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Landmark</button>
+      </div>
+    </div>
+    <div id="dir-list" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-2"></div>
+  </aside>
+
+  <!-- RIGHT SLIDE-OVER 3-TAB DETAIL DRAWER -->
+  <aside id="detail-card" class="hidden fixed top-[60px] right-3 bottom-16 z-30 w-[335px] sm:w-[395px] max-w-[calc(100vw-24px)] glass-panel rounded-2xl flex flex-col overflow-hidden border-t-4 border-t-[#C8102E] shadow-2xl">
+    <!-- Header -->
+    <div class="p-3.5 bg-white/95 border-b border-slate-200/80 shrink-0">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <span id="detail-badge" class="w-9 h-9 rounded-xl bg-[#C8102E] text-white font-display font-black text-xs flex items-center justify-center shrink-0 shadow-sm">19</span>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1">
+              <span id="detail-or" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-50 text-[#C8102E]">OREI</span>
+              <span id="detail-sk-pill" class="inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">SK 246/I/HK/2025</span>
+            </div>
+            <h3 id="detail-title" class="text-sm font-black text-slate-900 leading-snug mt-1">Pusat Riset Komputasi (PRK)</h3>
+            <p id="detail-kantor" class="text-[10.5px] font-semibold text-slate-500 mt-0.5"></p>
+          </div>
+        </div>
+        <button id="close-detail-btn" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-[#C8102E] flex items-center justify-center text-xs shrink-0 transition" title="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <!-- 3-Tab Switcher -->
+      <div class="grid grid-cols-3 gap-1 mt-3 bg-slate-100 p-1 rounded-xl">
+        <button data-tab="profil" class="detail-tab-btn py-1.5 px-1 rounded-lg text-[10.5px] font-extrabold bg-white text-[#C8102E] shadow-sm transition">
+          <i class="fa-solid fa-microscope mr-1"></i>Profil & Riset
+        </button>
+        <button data-tab="peluang" class="detail-tab-btn py-1.5 px-1 rounded-lg text-[10.5px] font-bold text-slate-600 hover:text-slate-900 transition">
+          <i class="fa-solid fa-handshake mr-1"></i>Peluang FST
+        </button>
+        <button data-tab="tanya" class="detail-tab-btn py-1.5 px-1 rounded-lg text-[10.5px] font-bold text-slate-600 hover:text-slate-900 transition">
+          <i class="fa-solid fa-comments mr-1"></i>Pertanyaan
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div id="detail-body" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3 text-xs text-slate-700">
+      <!-- Tab 1: Profil & Riset -->
+      <div id="tab-profil" class="detail-tab-panel space-y-3">
+        <p id="detail-desc" class="leading-relaxed text-slate-700"></p>
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+            <i class="fa-solid fa-layer-group mr-1 text-[#C8102E]"></i>Kelompok Riset (Research Groups)
+          </div>
+          <div id="detail-groups" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="bg-red-50/50 rounded-xl p-2.5 border border-red-100">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#C8102E] mb-1.5">
+            <i class="fa-solid fa-flask-vial mr-1"></i>Fasilitas & Instrumen Unggulan
+          </div>
+          <ul id="detail-facilities" class="space-y-1 text-[11.5px]"></ul>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+            <i class="fa-solid fa-lightbulb mr-1 text-amber-500"></i>Contoh Topik Riset Terkini
+          </div>
+          <ul id="detail-topics" class="space-y-1.5 text-[11.5px]"></ul>
+        </div>
+      </div>
+
+      <!-- Tab 2: Peluang FST -->
+      <div id="tab-peluang" class="detail-tab-panel hidden space-y-3">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+            <i class="fa-solid fa-graduation-cap mr-1 text-[#C8102E]"></i>Relevansi Prodi FST UIN Jakarta
+          </div>
+          <div id="detail-prodi" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="bg-sky-50/80 rounded-xl p-2.5 border border-sky-100 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">
+            <i class="fa-solid fa-award mr-1"></i>Skema Program Mahasiswa BRIN
+          </div>
+          <ul class="space-y-1.5 text-[11.5px] text-slate-700">
+            <li><strong>• Magang MBKM:</strong> 1 semester (setara 20 SKS), daftar via <span class="font-bold text-sky-700">elsa.brin.go.id</span>.</li>
+            <li><strong>• Tugas Akhir / Skripsi:</strong> Pembimbingan riset bersama periset BRIN.</li>
+            <li><strong>• Program BARISTA:</strong> Bantuan UKT & biaya riset S1 via <span class="font-bold text-sky-700">manajementalenta.brin.go.id</span>.</li>
+          </ul>
+        </div>
+        <div class="bg-red-50/60 rounded-xl p-2.5 border border-red-100">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#C8102E] mb-1.5">
+            <i class="fa-solid fa-people-arrows mr-1"></i>Konsep Kerjasama Timbal Balik (Output FST ke BRIN)
+          </div>
+          <ul id="detail-kerjasama" class="space-y-1.5 text-[11.5px]"></ul>
+        </div>
+      </div>
+
+      <!-- Tab 3: Pertanyaan -->
+      <div id="tab-tanya" class="detail-tab-panel hidden space-y-3">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#C8102E] mb-1.5">
+            <i class="fa-solid fa-circle-question mr-1"></i>3 Opsi Pertanyaan Siap Tanya ke Periset
+          </div>
+          <div id="detail-questions" class="space-y-2"></div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 space-y-1.5 text-[11.5px]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+            <i class="fa-solid fa-route mr-1 text-[#C8102E]"></i>Info Akses & Lokasi
+          </div>
+          <p id="detail-distance" class="font-semibold text-slate-800"></p>
+          <p class="text-slate-600"><i class="fa-regular fa-clock mr-1 text-slate-400"></i><strong>Jam Layanan:</strong> Sen–Kam 07.30–16.00 • Jum 07.30–16.30 WIB</p>
+          <div class="pt-1 flex flex-wrap gap-1.5">
+            <a href="https://elsa.brin.go.id" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10.5px] font-bold text-[#C8102E] hover:bg-red-50">elsa.brin.go.id</a>
+            <a href="https://manajementalenta.brin.go.id" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10.5px] font-bold text-[#C8102E] hover:bg-red-50">manajementalenta.brin.go.id</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-2.5 bg-slate-50/95 border-t border-slate-200/80 flex items-center gap-2 shrink-0">
+      <button id="detail-focus-btn" class="flex-1 py-2 px-3 rounded-xl bg-[#C8102E] hover:bg-[#9B0B22] text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-crosshairs"></i> Fokus Kamera
+      </button>
+      <button id="detail-close-footer-btn" class="py-2 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-extrabold transition">
+        Tutup
+      </button>
+    </div>
+  </aside>
+
+  <!-- BOTTOM FLOATING COMPACT BAR -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] glass-panel rounded-2xl px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+    <button id="bus-play-btn" class="px-3 py-1.5 rounded-xl bg-[#C8102E] hover:bg-[#9B0B22] text-white text-[11px] font-extrabold transition flex items-center gap-1.5 shrink-0">
+      <i class="fa-solid fa-pause"></i><span>Jeda Bus</span>
+    </button>
+    <button id="bus-follow-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold transition flex items-center gap-1.5 shrink-0">
+      <i class="fa-solid fa-bus text-[#C8102E]"></i><span>Ikuti Bus</span>
+    </button>
+    <div class="w-px h-5 bg-slate-300 mx-0.5 shrink-0"></div>
+    <button data-preset="all" class="preset-btn px-2.5 py-1.5 rounded-xl bg-red-50 text-[#C8102E] text-[11px] font-extrabold hover:bg-red-100 transition shrink-0">Overview</button>
+    <button data-preset="utama" class="preset-btn px-2.5 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition shrink-0">Zona Utama (ICC–HPC)</button>
+    <button data-preset="orhl" class="preset-btn px-2.5 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition shrink-0">ORHL & Biologi</button>
+    <button data-preset="ork" class="preset-btn px-2.5 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition shrink-0">ORK & Genomik</button>
+    <button data-preset="orpp" class="preset-btn px-2.5 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition shrink-0">ORPP & GH</button>
+    <button data-preset="danau" class="preset-btn px-2.5 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 text-[11px] font-bold transition shrink-0">Danau Dora</button>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+    Tersalin!
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. OFFICIAL 5 ORGANISASI RISET (OR) — SK KEPALA BRIN NO. 246/I/HK/2025
+    // =========================================================================
+    const CLUSTERS = {
+      orhl: {
+        acronym: 'ORHL',
+        label: 'OR Hayati dan Lingkungan (ORHL)',
+        kantor: 'Kantor OR di KST Cibinong • 7 PR',
+        color: '#10B981',
+        camPos: [10, 74, 16],
+        camTarget: [24, 4, -56]
+      },
+      ork: {
+        acronym: 'ORK',
+        label: 'OR Kesehatan (ORK)',
+        kantor: 'Kantor OR di KST Cibinong • 6 PR',
+        color: '#DB2777',
+        camPos: [-92, 48, 34],
+        camTarget: [-34, 4, -14]
+      },
+      orpp: {
+        acronym: 'ORPP',
+        label: 'OR Pertanian dan Pangan (ORPP)',
+        kantor: 'Kantor OR di KST Cibinong • 5 PR',
+        color: '#D97706',
+        camPos: [68, 46, 56],
+        camTarget: [22, 3, 2]
+      },
+      orei: {
+        acronym: 'OREI',
+        label: 'OR Elektronika dan Informatika (OREI)',
+        kantor: 'Kantor OR di KST Cisitu, Bandung • 2 PR di Cibinong',
+        color: '#C8102E',
+        camPos: [8, 46, 128],
+        camTarget: [16, 4, 68]
+      },
+      orkm: {
+        acronym: 'ORKM',
+        label: 'OR Kebumian dan Maritim (ORKM)',
+        kantor: 'Kantor OR di KST Serpong • 1 PR di Cibinong',
+        color: '#0284C7',
+        camPos: [30, 34, -4],
+        camTarget: [64, 3, -42]
+      },
+      fasilitas: {
+        acronym: 'KST',
+        label: 'Landmark & Catatan Fisik Kawasan',
+        kantor: 'Fasilitas Umum & Catatan Lab Fisik ORNM',
+        color: '#475569',
+        camPos: [-40, 115, 165],
+        camTarget: [5, 0, 12]
+      }
+    };
+
+    const CLUSTER_ORDER = ['orhl', 'ork', 'orpp', 'orei', 'orkm', 'fasilitas'];
+
+    // =========================================================================
+    // 2. COMPLETE 21 PUSAT RISET (5 OR) + 4 LANDMARKS / PHYSICAL NOTES
+    // =========================================================================
+    const LOCATIONS = [
+      // --- 1. OR HAYATI DAN LINGKUNGAN (ORHL — 7 PR) ---
+      {
+        id: 'pr1', badge: '1', cluster: 'orhl', pin: true,
+        name: 'PR Biosistematika dan Evolusi (PRBE)', shortName: '1. PR Biosistematika (Widyasatwaloka)',
+        zone: 'Gedung Widyasatwaloka — Utara Animalium, Jl. LIPI', pos: [14, 0, -56], size: [18, 9, 12],
+        desc: 'Pusat riset taksonomi, keanekaragaman hayati, dan evolusi fauna-flora Nusantara yang mengelola Museum Zoologicum Bogoriense (eks Puslit Biologi LIPI).',
+        groups: ['Taksonomi Fauna', 'Taksonomi Flora', 'Evolusi Molekuler', 'Koleksi Referensi'],
+        facilities: ['Museum Zoologicum Bogoriense (MZB)', 'Lab DNA Barcoding', 'Ruang Koleksi Spesimen'],
+        topics: ['Identifikasi spesies baru endemik Wallacea', 'Filogenetika molekuler satwa terancam punah'],
+        prodi: ['Biologi', 'Teknik Informatika', 'Sistem Informasi'],
+        kerjasama: ['Digitalisasi katalog spesimen berbasis web oleh mahasiswa TI/SI', 'Asisten kurasi spesimen & identifikasi lapangan oleh mahasiswa Biologi'],
+        questions: [
+          'Bagaimana alur peminjaman atau observasi spesimen di Museum Zoologicum Bogoriense untuk skripsi S1?',
+          'Apakah ada proyek digitalisasi biodiversitas yang membutuhkan bantuan mahasiswa TI/Biologi?',
+          'Bagaimana prosedur magang MBKM di Kelompok Riset Biosistematika & Evolusi?'
+        ]
+      },
+      {
+        id: 'pr2', badge: '2', cluster: 'orhl', pin: false,
+        name: 'PR Mikrobiologi Terapan (PRMT)', shortName: '2. PR Mikrobiologi (InaCC)',
+        zone: 'Klaster Biologi Utara — Jl. LIPI', pos: [-6, 0, -64], size: [12, 7, 10],
+        desc: 'Mengelola Indonesian Culture Collection (InaCC) serta riset pemanfaatan mikroba untuk industri pangan, enzim, bioenergi, dan bioremediasi.',
+        groups: ['Bioprospeksi Mikroba', 'Enzim Industri', 'Bioremediasi', 'Kurasi InaCC'],
+        facilities: ['Bank Mikroba Nasional (InaCC)', 'Bioreaktor Fermentasi', 'Lab Mikrobiologi BSL-2'],
+        topics: ['Produksi enzim selulase dari mikroba lokal', 'Konsorsium bakteri pendegradasi limbah'],
+        prodi: ['Biologi', 'Kimia'],
+        kerjasama: ['Pengujian aktivitas antimikroba & enzim dalam proyek skripsi bersama', 'Bantuan karakterisasi isolat mikroba di InaCC'],
+        questions: [
+          'Bagaimana prosedur pemesanan isolat mikroba standar di InaCC untuk riset mahasiswa?',
+          'Topik riset mikrobiologi terapan apa yang sedang dibuka untuk skema BARISTA?',
+          'Apakah mahasiswa Kimia/Biologi dapat magang di lab fermentasi bioreaktor?'
+        ]
+      },
+      {
+        id: 'pr3', badge: '3', cluster: 'orhl', pin: false,
+        name: 'PR Rekayasa Genetika (PRRG)', shortName: '3. PR Rekayasa Genetika',
+        zone: 'Klaster Bioteknologi — Utara Animalium', pos: [36, 0, -62], size: [13, 8, 10],
+        desc: 'Riset rekayasa genetika tanaman, mikroba, dan sel untuk menghasilkan protein rekombinan serta varietas unggul tahan cekaman.',
+        groups: ['Editing Genom CRISPR', 'Protein Rekombinan', 'Bioteknologi Tanaman'],
+        facilities: ['Lab Kultur Jaringan', 'Real-Time PCR', 'Fasilitas Biosafety Transgenik'],
+        topics: ['Editing gen padi tahan kekeringan berbasis CRISPR', 'Ekspresi protein rekombinan terapeutik'],
+        prodi: ['Biologi', 'Kimia'],
+        kerjasama: ['Asisten kultur jaringan & preparasi DNA mahasiswa Biologi', 'Kolaborasi analisis bioinformatika sekuens gen'],
+        questions: [
+          'Apakah mahasiswa S1 diperbolehkan terlibat langsung dalam riset CRISPR di PRRG?',
+          'Keterampilan lab dasar apa yang wajib dikuasai sebelum melamar magang MBKM?',
+          'Bagaimana peluang publikasi bersama periset PRRG dari hasil tugas akhir?'
+        ]
+      },
+      {
+        id: 'pr4', badge: '4', cluster: 'orhl', pin: false,
+        name: 'PR Ekologi dan Etnobiologi (PREE)', shortName: '4. PR Ekologi & Etnobiologi',
+        zone: 'Klaster Biologi — Timur Jl. LIPI', pos: [48, 0, -48], size: [12, 7, 9],
+        desc: 'Meneliti dinamika ekosistem darat-perairan, restorasi lahan terdegradasi, serta kearifan lokal masyarakat dalam pemanfaatan hayati.',
+        groups: ['Ekologi Hutan', 'Etnobotani', 'Restorasi Ekosistem', 'Jasa Lingkungan'],
+        facilities: ['Lab Analisis Vegetasi', 'Sistem Informasi Geografis Ekologi', 'Koleksi Etnobotani'],
+        topics: ['Pemetaan cadangan karbon hutan tropis', 'Dokumentasi pangan lokal berbasis etnobiologi'],
+        prodi: ['Biologi', 'Agribisnis', 'Matematika'],
+        kerjasama: ['Tim survei lapangan vegetasi & wawancara etnobiologi oleh mahasiswa FST', 'Pemodelan spasial ekosistem bersama mahasiswa Matematika'],
+        questions: [
+          'Apakah PREE sering membutuhkan asisten lapangan mahasiswa untuk survei ekosistem?',
+          'Bagaimana sinergi riset etnobiologi dengan mahasiswa Agribisnis FST?',
+          'Apakah data ekologi BRIN dapat diakses untuk pemodelan skripsi mahasiswa?'
+        ]
+      },
+      {
+        id: 'pr5', badge: '5', cluster: 'orhl', pin: false,
+        name: 'PR Zoologi Terapan (PRZT)', shortName: '5. PR Zoologi Terapan',
+        zone: 'Utara Animalium — Klaster Hayati', pos: [-4, 0, -44], size: [12, 7, 9],
+        desc: 'Fokus pada bioprospeksi satwa, penangkaran satwa liar berkelanjutan, pengendalian hama hayati, dan fisiologi hewan.',
+        groups: ['Bioprospeksi Fauna', 'Penangkaran Satwa', 'Entomologi Terapan'],
+        facilities: ['Fasilitas Penangkaran Riset', 'Lab Fisiologi Hewan', 'Insektarium'],
+        topics: ['Pemanfaatan serangga BSF untuk pengolahan limbah organik', 'Konservasi eks-situ burung endemik'],
+        prodi: ['Biologi', 'Agribisnis'],
+        kerjasama: ['Monitoring pertumbuhan & pakan satwa penangkaran saat magang', 'Analisis kelayakan ekonomi budidaya satwa oleh mahasiswa Agribisnis'],
+        questions: [
+          'Bagaimana perbedaan fokus riset PR Zoologi Terapan dengan Animalium BRIN?',
+          'Apakah ada peluang magang di bidang entomologi atau budidaya serangga ekonomis?',
+          'Bagaimana prosedur pengajuan judul skripsi di PR Zoologi Terapan?'
+        ]
+      },
+      {
+        id: 'pr6', badge: '6', cluster: 'orhl', pin: true,
+        name: 'PR Konservasi Tumbuhan, Kebun Raya & Kehutanan', shortName: '6. PR Konservasi & Kebun Raya',
+        zone: 'Zona Kebun Raya Cibinong — Timur Laut', pos: [74, 0, -64], size: [14, 7, 10],
+        desc: 'Riset konservasi eks-situ tumbuhan langka Indonesia, manajemen kebun raya daerah, dan rehabilitasi hutan tropis.',
+        groups: ['Konservasi Eks-situ', 'Manajemen Kebun Raya', 'Silvikultur Tropis'],
+        facilities: ['Kebun Raya Cibinong', 'Bank Biji Tumbuhan Langka', 'Rumah Kaca Konservasi'],
+        topics: ['Propagasi anggrek langka endemik Indonesia', 'Adaptasi koleksi tumbuhan terhadap perubahan iklim'],
+        prodi: ['Biologi', 'Agribisnis'],
+        kerjasama: ['Pendataan fenologi koleksi tumbuhan Kebun Raya oleh mahasiswa Biologi', 'Program edukasi konservasi bersama DEMA FST'],
+        questions: [
+          'Bagaimana mahasiswa dapat ikut serta dalam riset bank biji atau konservasi anggrek?',
+          'Apakah Kebun Raya Cibinong membuka program relawan atau magang konservasi?',
+          'Apa tantangan terbesar pelestarian tumbuhan langka Indonesia saat ini?'
+        ]
+      },
+      {
+        id: 'pr7', badge: '7', cluster: 'orhl', pin: false,
+        name: 'PR Botani Terapan (PRBT)', shortName: '7. PR Botani Terapan',
+        zone: 'Klaster Utara — Dekat Kebun Raya', pos: [54, 0, -72], size: [12, 7, 9],
+        desc: 'Mengembangkan pemanfaatan tumbuhan Indonesia untuk pangan fungsional, pewarna alami, tanaman hias, dan bioenergi.',
+        groups: ['Domestikasi Tumbuhan', 'Fitokimia Tumbuhan', 'Fisiologi Tumbuhan'],
+        facilities: ['Lab Fisiologi & Fitokimia', 'Kebun Koleksi Botani', 'Kultur In-Vitro'],
+        topics: ['Domestikasi tumbuhan liar berpotensi pangan baru', 'Ekstraksi metabolit sekunder tumbuhan obat'],
+        prodi: ['Biologi', 'Kimia', 'Agribisnis'],
+        kerjasama: ['Karakterisasi senyawa fitokimia bersama mahasiswa Kimia', 'Uji adaptasi & nilai tambah ekonomi bersama mahasiswa Agribisnis'],
+        questions: [
+          'Tumbuhan lokal apa saja yang sedang menjadi prioritas domestikasi di PR Botani Terapan?',
+          'Bagaimana peluang kolaborasi uji fitokimia bagi mahasiswa Kimia FST?',
+          'Apakah mahasiswa dapat mengakses koleksi tanaman riset untuk penelitian S1?'
+        ]
+      },
+
+      // --- 2. OR KESEHATAN (ORK — 6 PR) ---
+      {
+        id: 'pr8', badge: '8', cluster: 'ork', pin: true,
+        name: 'PR Biologi Molekuler Eijkman (PRBME)', shortName: '8. PR Eijkman (Gd. Genomik)',
+        zone: 'Gedung Genomik & Cryo-EM — Barat Tengah', pos: [-54, 0, 2], size: [16, 11, 14],
+        desc: 'Pusat riset genomika, biologi molekuler penyakit infeksi tropis, serta keragaman genetika manusia Indonesia di Gedung Genomik & Cryo-EM.',
+        groups: ['Genomika & Bioinformatika', 'Penyakit Infeksi Tropis', 'Genetika Populasi'],
+        facilities: ['Cryo-Electron Microscope (Cryo-EM)', 'Next-Generation Sequencer (NGS)', 'Lab BSL-3'],
+        topics: ['Sekuensing genom utuh patogen tropis', 'Analisis struktur protein virus menggunakan Cryo-EM'],
+        prodi: ['Biologi', 'Kimia', 'Teknik Informatika', 'Matematika'],
+        kerjasama: ['Analisis pipeline bioinformatika data NGS bersama mahasiswa TI/Biologi', 'Magang riset analisis data genomik di bawah bimbingan periset'],
+        questions: [
+          'Bagaimana mekanisme penggunaan fasilitas Cryo-EM atau NGS melalui portal ELSA BRIN?',
+          'Apakah mahasiswa Informatika/Matematika berpeluang magang di bidang bioinformatika Eijkman?',
+          'Bagaimana integrasi data genomik Gedung Genomik dengan Superkomputer HPC Mahameru?'
+        ]
+      },
+      {
+        id: 'pr9', badge: '9', cluster: 'ork', pin: true,
+        name: 'PR Biomedis (PRB)', shortName: '9. PR Biomedis',
+        zone: 'Klaster Kesehatan — Barat Animalium', pos: [-28, 0, -24], size: [14, 9, 10],
+        desc: 'Meneliti mekanisme seluler penyakit degeneratif, sel punca (stem cell), diagnostik molekuler, dan rekayasa jaringan.',
+        groups: ['Sel Punca & Regeneratif', 'Diagnostik Molekuler', 'Imunologi Biomedis'],
+        facilities: ['Lab Kultur Sel Mamalia', 'Flow Cytometer', 'Mikroskop Konfokal'],
+        topics: ['Pengembangan kit deteksi cepat penyakit tropis', 'Terapi sel punca untuk regenerasi jaringan'],
+        prodi: ['Biologi', 'Kimia', 'Fisika'],
+        kerjasama: ['Pengolahan citra mikroskop berbasis AI oleh mahasiswa Fisika/TI', 'Asisten riset kultur sel & karakterisasi biomaterial'],
+        questions: [
+          'Topik riset biomedis apa yang paling relevan untuk mahasiswa S1 Biologi & Kimia?',
+          'Apakah PR Biomedis menerima mahasiswa magang MBKM selama 1 semester penuh?',
+          'Bagaimana alur kolaborasi pengujian sampel riset skripsi di lab PR Biomedis?'
+        ]
+      },
+      {
+        id: 'pr10', badge: '10', cluster: 'ork', pin: false,
+        name: 'PR Vaksin dan Obat (PRVO)', shortName: '10. PR Vaksin & Obat',
+        zone: 'Klaster Kesehatan — Barat Laut', pos: [-48, 0, -24], size: [13, 8, 10],
+        desc: 'Riset penemuan kandidat obat baru, pengembangan platform vaksin mRNA/rekombinan, dan uji formulasi farmasi.',
+        groups: ['Pengembangan Vaksin', 'Kimia Medisinal', 'Formulasi & Penghantaran Obat'],
+        facilities: ['Lab Sintesis Kimia Medisinal', 'LC-MS/MS & HPLC', 'Fasilitas Formulasi Nano'],
+        topics: ['Desain kandidat obat antiviral in-silico (molecular docking)', 'Pengembangan vaksin rekombinan nasional'],
+        prodi: ['Kimia', 'Biologi', 'Teknik Informatika'],
+        kerjasama: ['Simulasi molecular docking memanfaatkan HPC oleh mahasiswa Kimia/TI', 'Sintesis & karakterisasi senyawa kandidat obat'],
+        questions: [
+          'Apakah mahasiswa Kimia FST bisa bergabung dalam riset kimia komputasi/docking obat?',
+          'Fasilitas karakterisasi senyawa apa saja yang tersedia di PR Vaksin & Obat?',
+          'Bagaimana peluang skema BARISTA untuk topik pengembangan kandidat obat?'
+        ]
+      },
+      {
+        id: 'pr11', badge: '11', cluster: 'ork', pin: false,
+        name: 'PR Kedokteran Preklinis dan Klinis (PRKPK)', shortName: '11. PR Kedokteran Preklinis',
+        zone: 'Klaster Kesehatan — Utara Genomik', pos: [-38, 0, -40], size: [12, 8, 9],
+        desc: 'Melakukan uji keamanan, toksisitas, efikasi preklinis, serta kajian uji klinis untuk produk kesehatan dan obat nasional.',
+        groups: ['Farmakologi Preklinis', 'Toksikologi', 'Biostatistika Klinis'],
+        facilities: ['Fasilitas Hewan Uji Terstandar', 'Lab Patologi & Histologi', 'Ruang Uji Preklinis'],
+        topics: ['Uji toksisitas subkronis kandidat fitofarmaka', 'Pemodelan biostatistika data uji klinis'],
+        prodi: ['Biologi', 'Kimia', 'Matematika'],
+        kerjasama: ['Analisis biostatistika data uji preklinis oleh mahasiswa Matematika', 'Asisten preparasi histologi oleh mahasiswa Biologi'],
+        questions: [
+          'Apakah mahasiswa Matematika dapat magang untuk pengolahan data biostatistika di PRKPK?',
+          'Bagaimana standar etika riset (ethical clearance) yang diterapkan untuk mahasiswa?',
+          'Kapan periode pendaftaran magang riset terdekat di klaster OR Kesehatan?'
+        ]
+      },
+      {
+        id: 'pr12', badge: '12', cluster: 'ork', pin: false,
+        name: 'PR Bahan Baku Obat dan Obat Tradisional (PRBBOOT)', shortName: '12. PR Bahan Baku Obat',
+        zone: 'Klaster Kesehatan — Tengah Barat', pos: [-22, 0, -8], size: [12, 7, 9],
+        desc: 'Riset standardisasi ekstrak herbal, isolasi senyawa aktif bahan alam Indonesia, serta kemandirian bahan baku obat aktif (API).',
+        groups: ['Kimia Bahan Alam', 'Standardisasi Herbal', 'Sintesis Bahan Baku Obat'],
+        facilities: ['Lab Ekstraksi & Fraksinasi', 'Spektrometer NMR & FTIR', 'Pilot Plant Ekstrak'],
+        topics: ['Standardisasi senyawa marker tanaman obat Nusantara', 'Sintesis bahan baku parasetamol/API lokal'],
+        prodi: ['Kimia', 'Biologi'],
+        kerjasama: ['Isolasi & karakterisasi metabolit sekunder dalam skripsi mahasiswa Kimia', 'Inventarisasi bahan baku herbal bersama mahasiswa Biologi'],
+        questions: [
+          'Tanaman obat Indonesia apa yang sedang dikembangkan menjadi fitofarmaka unggulan?',
+          'Apakah mahasiswa Kimia bisa menggunakan instrumen NMR/HPLC via ELSA?',
+          'Bagaimana syarat menjadi asisten riset di kelompok Kimia Bahan Alam?'
+        ]
+      },
+      {
+        id: 'pr13', badge: '13', cluster: 'ork', pin: false,
+        name: 'PR Kesehatan Masyarakat dan Gizi (PRKMG)', shortName: '13. PR Kesmas & Gizi',
+        zone: 'Klaster Kesehatan — Timur Genomik', pos: [-26, 0, 8], size: [12, 7, 9],
+        desc: 'Meneliti epidemiologi penyakit, intervensi penurunan stunting, ketahanan gizi masyarakat, dan analisis big data kesehatan.',
+        groups: ['Epidemiologi', 'Gizi Masyarakat', 'Informatika Kesehatan'],
+        facilities: ['Lab Analisis Gizi Pangan', 'Pusat Data Survei Kesehatan', 'Ruang Pemodelan Epidemiologi'],
+        topics: ['Pemodelan spasial prevalensi stunting nasional', 'Formulasi pangan lokal kaya mikronutrien'],
+        prodi: ['Matematika', 'Sistem Informasi', 'Teknik Informatika', 'Kimia'],
+        kerjasama: ['Visualisasi dashboard data epidemiologi oleh mahasiswa SI/TI', 'Pemodelan matematika penyebaran penyakit oleh mahasiswa Matematika'],
+        questions: [
+          'Apakah PRKMG membuka kolaborasi analisis data kesehatan bagi mahasiswa SI/Matematika?',
+          'Bagaimana cara mengakses data publik kesehatan BRIN untuk keperluan penelitian S1?',
+          'Topik riset gizi atau epidemiologi apa yang sedang diprioritaskan tahun 2026–2027?'
+        ]
+      },
+
+      // --- 3. OR PERTANIAN DAN PANGAN (ORPP — 5 PR) ---
+      {
+        id: 'pr14', badge: '14', cluster: 'orpp', pin: true,
+        name: 'PR Hortikultura (PRH)', shortName: '14. PR Hortikultura (GH Riset)',
+        zone: 'GH Riset BRIN — Selatan Animalium, Jl. Kp. Sampora', pos: [14, 0, 6], size: [16, 6, 12],
+        desc: 'Riset pemuliaan, budidaya presisi, dan sistem smart greenhouse untuk komoditas sayuran, buah tropis, serta tanaman hias.',
+        groups: ['Smart Greenhouse', 'Pemuliaan Hortikultura', 'Perlindungan Tanaman'],
+        facilities: ['Greenhouse Riset Otomatis (IoT)', 'Lab Kultur Jaringan', 'Lahan Uji Hortikultura'],
+        topics: ['Sistem irigasi presisi berbasis sensor IoT & AI', 'Perakitan varietas cabai tahan virus'],
+        prodi: ['Agribisnis', 'Biologi', 'Teknik Informatika', 'Fisika'],
+        kerjasama: ['Pengembangan sensor IoT suhu/kelembaban GH oleh mahasiswa Fisika/TI', 'Analisis kelayakan usaha tani hortikultura oleh mahasiswa Agribisnis'],
+        questions: [
+          'Apakah mahasiswa Agribisnis & TI bisa berkolaborasi mengembangkan smart greenhouse di sini?',
+          'Bagaimana skema magang MBKM di fasilitas GH Riset BRIN Cibinong?',
+          'Komoditas hortikultura apa yang sedang menjadi fokus riset utama tahun ini?'
+        ]
+      },
+      {
+        id: 'pr15', badge: '15', cluster: 'orpp', pin: false,
+        name: 'PR Tanaman Pangan (PRTP)', shortName: '15. PR Tanaman Pangan',
+        zone: 'Klaster Pertanian — Timur GH Riset', pos: [34, 0, 4], size: [13, 7, 10],
+        desc: 'Mengembangkan varietas unggul padi, jagung, kedelai, dan umbi-umbian yang adaptif terhadap perubahan iklim serta produktivitas tinggi.',
+        groups: ['Pemuliaan Padi & Serealia', 'Agronomi Presisi', 'Fisiologi Tanaman Pangan'],
+        facilities: ['Lahan Percobaan Terkendali', 'Lab Mutu Gabah & Beras', 'Screenhouse Uji Cekaman'],
+        topics: ['Perakitan padi gogo tahan kekeringan', 'Pemetaan produktivitas pangan berbasis drone & satelit'],
+        prodi: ['Agribisnis', 'Biologi', 'Matematika'],
+        kerjasama: ['Bantuan survei adopsi varietas unggul di petani oleh mahasiswa Agribisnis', 'Analisis statistik rancangan percobaan oleh mahasiswa Matematika'],
+        questions: [
+          'Bagaimana mahasiswa Agribisnis dapat terlibat dalam riset adopsi varietas unggul?',
+          'Apakah ada peluang tugas akhir terkait pemetaan lahan pangan presisi?',
+          'Bagaimana alur kerja sama riset lapangan antara kampus dan PR Tanaman Pangan?'
+        ]
+      },
+      {
+        id: 'pr16', badge: '16', cluster: 'orpp', pin: false,
+        name: 'PR Perkebunan (PRP)', shortName: '16. PR Perkebunan',
+        zone: 'Klaster Pertanian — Selatan GH Riset', pos: [20, 0, 24], size: [13, 7, 9],
+        desc: 'Riset peningkatan daya saing komoditas perkebunan strategis Indonesia seperti kopi, kakao, kelapa sawit, rempah, dan karet.',
+        groups: ['Komoditas Rempah & Kopi', 'Hilirisasi Perkebunan', 'Sistem Perkebunan Berkelanjutan'],
+        facilities: ['Lab Uji Mutu Kopi & Kakao', 'Kebun Koleksi Plasma Nutfah', 'Lab Pengendalian Hayati'],
+        topics: ['Fermentasi terkontrol untuk peningkatan cita rasa kopi Nusantara', 'Ketertelusuran rantai pasok perkebunan berkelanjutan'],
+        prodi: ['Agribisnis', 'Kimia', 'Sistem Informasi'],
+        kerjasama: ['Kajian rantai pasok & nilai tambah komoditas oleh mahasiswa Agribisnis', 'Aplikasi traceability perkebunan oleh mahasiswa SI'],
+        questions: [
+          'Apakah PR Perkebunan membuka topik riset hilirisasi kopi/rempah untuk mahasiswa Agribisnis?',
+          'Bagaimana peluang keterlibatan mahasiswa dalam survei lapang perkebunan rakyat?',
+          'Teknologi digital apa yang sedang dikembangkan untuk ketertelusuran komoditas?'
+        ]
+      },
+      {
+        id: 'pr17', badge: '17', cluster: 'orpp', pin: false,
+        name: 'PR Peternakan (PRPet)', shortName: '17. PR Peternakan',
+        zone: 'Klaster Pertanian — Tenggara GH', pos: [40, 0, 22], size: [13, 7, 9],
+        desc: 'Riset pemuliaan ternak lokal, inovasi pakan berbasis sumber daya lokal, reproduksi ternak, dan pengurangan emisi metana.',
+        groups: ['Nutrisi & Pakan Ternak', 'Genetika & Pemuliaan Ternak', 'Reproduksi Ternak'],
+        facilities: ['Lab Analisis Proksimat Pakan', 'Lab Bioteknologi Reproduksi', 'Kandang Riset'],
+        topics: ['Formulasi pakan probiotik penurun emisi metana sapi', 'Konservasi genetika ternak lokal unggul'],
+        prodi: ['Biologi', 'Kimia', 'Agribisnis'],
+        kerjasama: ['Analisis proksimat nutrisi pakan oleh mahasiswa Kimia', 'Kajian ekonomi usaha peternakan rakyat oleh mahasiswa Agribisnis'],
+        questions: [
+          'Apakah mahasiswa Kimia/Biologi bisa magang di lab nutrisi pakan & reproduksi ternak?',
+          'Bagaimana peran riset peternakan BRIN dalam mendukung ketahanan protein nasional?',
+          'Apakah tersedia data terbuka untuk penelitian ekonomi peternakan?'
+        ]
+      },
+      {
+        id: 'pr18', badge: '18', cluster: 'orpp', pin: false,
+        name: 'PR Teknologi dan Proses Pangan (PRTPP)', shortName: '18. PR Teknologi Pangan',
+        zone: 'Klaster Pertanian — Barat GH Riset', pos: [-4, 0, 18], size: [12, 7, 9],
+        desc: 'Inovasi pengolahan pangan fungsional, keamanan pangan, kemasan pintar biodegradable, serta fortifikasi gizi pangan lokal.',
+        groups: ['Pangan Fungsional', 'Keamanan Pangan', 'Kemasan Biodegradable'],
+        facilities: ['Pilot Plant Pengolahan Pangan', 'Lab Uji Sensori & Umur Simpan', 'Lab Kimia Pangan'],
+        topics: ['Kemasan pangan pintar pendeteksi kesegaran berbasis bahan alami', 'Diversifikasi tepung lokal bebas gluten'],
+        prodi: ['Kimia', 'Biologi', 'Agribisnis'],
+        kerjasama: ['Uji sifat fisikokimia kemasan biodegradable oleh mahasiswa Kimia', 'Uji penerimaan pasar produk pangan inovasi oleh mahasiswa Agribisnis'],
+        questions: [
+          'Bagaimana peluang kolaborasi riset kemasan pangan ramah lingkungan untuk mahasiswa Kimia?',
+          'Apakah fasilitas pilot plant pangan dapat dikunjungi atau dipakai untuk tugas akhir?',
+          'Inovasi pangan lokal apa yang sedang siap dihilirisasi ke UMKM?'
+        ]
+      },
+
+      // --- 4. OR ELEKTRONIKA DAN INFORMATIKA (OREI — 2 PR) ---
+      {
+        id: 'pr19', badge: '19', isVisit: true, cluster: 'orei', pin: true,
+        name: '★ PR Komputasi (PRK) — Lab HPC Mahameru', shortName: '★ 19. PR Komputasi (Lab HPC)',
+        zone: 'Gedung Indraja — TUJUAN UTAMA (10.30–12.00 WIB)', pos: [6, 0, 68], size: [18, 11, 14],
+        desc: 'TUJUAN UTAMA KUNJUNGAN! Pusat riset sains komputasi multidisiplin pengelola fasilitas Superkomputer HPC Mahameru BRIN. Bus pindah parkir di depan Gedung Indraja (10.30–12.00 WIB).',
+        groups: ['Fisika Komputasi', 'Bioinformatika', 'Kimia Komputasi', 'Pemodelan Matematika', 'Kombinatorika', 'AI & High-Performance Computing'],
+        facilities: ['Superkomputer HPC Mahameru (Node GPU & High-Memory)', 'Portal Layanan ELSA Komputasi', 'Ruang Server & Cooling Data Center'],
+        topics: ['Simulasi dinamika molekuler & material baterai dengan HPC', 'Pelatihan model AI & analisis genomik skala besar'],
+        prodi: ['Teknik Informatika', 'Sistem Informasi', 'Matematika', 'Fisika', 'Kimia', 'Biologi', 'Teknik Pertambangan', 'Agribisnis'],
+        kerjasama: ['Pemanfaatan akun HPC ELSA untuk skripsi komputasi 8 prodi FST', 'Mahasiswa FST menjadi asisten pengolahan data & dokumentasi proyek periset PRK', 'Kuliah tamu peneliti PRK di FST UIN Jakarta'],
+        questions: [
+          'Bagaimana prosedur mahasiswa FST mengajukan akun akses Superkomputer HPC Mahameru via ELSA BRIN?',
+          'Topik riset apa saja di PR Komputasi yang terbuka untuk mahasiswa lintas prodi (non-IT seperti Fisika, Kimia, Biologi, Matematika)?',
+          'Proyek riset apa yang sedang membutuhkan bantuan asisten mahasiswa (magang MBKM / BARISTA) agar tercipta kerjasama timbal balik?'
+        ]
+      },
+      {
+        id: 'pr20', badge: '20', cluster: 'orei', pin: true,
+        name: 'PR Geoinformatika (PRGI)', shortName: '20. PR Geoinformatika',
+        zone: 'Klaster Indraja / Selatan — Dekat Lab HPC', pos: [30, 0, 68], size: [14, 9, 11],
+        desc: 'Mengembangkan teknologi pemetaan geospasial, analisis citra satelit berbasis AI, sistem informasi geografis (WebGIS), dan pemodelan kebencanaan.',
+        groups: ['Geospasial AI (GeoAI)', 'Penginderaan Jauh Terapan', 'Pemodelan Spasial & Kebencanaan'],
+        facilities: ['Stasiun Penerima Data Satelit & Radar Dome', 'Lab Pengolahan Citra & WebGIS', 'Workstation Pemetaan 3D'],
+        topics: ['Deteksi tutupan lahan & deforestasi otomatis dengan Deep Learning', 'Pemetaan kawasan tambang & risiko longsor berbasis satelit'],
+        prodi: ['Teknik Informatika', 'Sistem Informasi', 'Teknik Pertambangan', 'Matematika', 'Fisika'],
+        kerjasama: ['Pengembangan aplikasi WebGIS interaktif oleh mahasiswa SI/TI', 'Analisis data geospasial pertambangan & lingkungan oleh mahasiswa Pertambangan'],
+        questions: [
+          'Bagaimana sinergi pengolahan citra satelit PR Geoinformatika dengan fasilitas Lab HPC Mahameru?',
+          'Apakah mahasiswa Teknik Pertambangan & SI dapat magang di bidang GeoAI dan WebGIS?',
+          'Apakah data citra satelit BRIN tersedia gratis untuk penelitian tugas akhir mahasiswa?'
+        ]
+      },
+
+      // --- 5. OR KEBUMIAN DAN MARITIM (ORKM — 1 PR) ---
+      {
+        id: 'pr21', badge: '21', cluster: 'orkm', pin: true,
+        name: 'PR Limnologi dan Sumber Daya Air (PRLSDA)', shortName: '21. PR Limnologi (Danau Dora)',
+        zone: 'Tepi Danau Dora — Timur Laut KST', pos: [64, 0, -40], size: [13, 8, 10],
+        desc: 'Satu-satunya PR dari ORKM yang ber-home base di KST Cibinong (Kantor OR di KST Serpong). Meneliti ekosistem danau, sungai, kualitas air, dan hidrologi.',
+        groups: ['Ekologi Perairan Darat', 'Hidrologi & Kualitas Air', 'Pengelolaan Danau Berkelanjutan'],
+        facilities: ['Danau Dora (Lab Alam Ecopark)', 'Lab Kualitas Air & Hidrokimia', 'Sensor Monitoring Kualitas Air Otomatis'],
+        topics: ['Pemodelan kualitas air & eutrofikasi danau prioritas nasional', 'Mitigasi banjir DAS Ciliwung–Cikeas berbasis sensor'],
+        prodi: ['Biologi', 'Kimia', 'Fisika', 'Teknik Pertambangan', 'Matematika'],
+        kerjasama: ['Survei sampling kualitas air & plankton oleh mahasiswa Biologi/Kimia', 'Pemodelan hidrologi & sensor air IoT oleh mahasiswa Fisika/Matematika'],
+        questions: [
+          'Bagaimana peran Danau Dora sebagai laboratorium alam untuk riset mahasiswa?',
+          'Apakah PR Limnologi menerima mahasiswa Kimia/Biologi/Fisika untuk riset kualitas air?',
+          'Bagaimana koordinasi riset PR Limnologi di Cibinong dengan kantor ORKM di Serpong?'
+        ]
+      },
+
+      // --- LANDMARK & CATATAN FISIK KAWASAN ---
+      {
+        id: 'icc', badge: 'ICC', isVisit: true, cluster: 'fasilitas', pin: true,
+        name: 'Gedung ICC (Innovation Convention Center) — Ruang 01', shortName: '★ Gedung ICC (Ruang 01)',
+        zone: 'Barat Daya — Titik 1 Kunjungan (09.00–10.30 WIB)', pos: [-46, 0, 62], size: [22, 10, 16],
+        desc: 'TITIK 1 KUNJUNGAN! Lokasi penerimaan rombongan, sambutan Pimpinan BRIN & FST UIN Jakarta, sesi foto bersama, dan paparan peneliti PRK (09.00–10.30 WIB). Bus parkir langsung di area Gedung ICC diarahkan satpam.',
+        groups: ['Ruang 01 (Penerimaan & Paparan)', 'Area Parkir Bus 1', 'Pos Koordinasi Humas BRIN'],
+        facilities: ['Auditorium & Ruang Pertemuan 01', 'Area Parkir Bus Rombongan', 'Akses Langsung dari Gerbang Utama'],
+        topics: ['09.00–09.30: Pembukaan, Sambutan & Foto Bersama', '09.30–10.30: Paparan Materi Peneliti PR Komputasi BRIN'],
+        prodi: ['Seluruh 8 Prodi FST UIN Jakarta (30 Peserta)'],
+        kerjasama: ['Penyerahan plakat resmi & penjajakan awal kerjasama DEMA FST–BRIN', 'Dokumentasi publikasi bersama Humas BRIN & Kominfo DEMA FST'],
+        questions: [
+          'Setelah sesi paparan di Ruang 01 pukul 10.30 WIB, apakah rombongan langsung naik bus menuju Gedung Indraja?',
+          'Di titik mana posisi terbaik untuk sesi foto bersama rombongan 30 peserta?',
+          'Siapa kontak tindak lanjut resmi Humas/Kemitraan BRIN untuk penyusunan draf kerjasama DEMA?'
+        ]
+      },
+      {
+        id: 'animalium', badge: 'ANM', cluster: 'fasilitas', pin: true,
+        name: 'Animalium BRIN (Animal Science Center)', shortName: 'Animalium BRIN (Opsional)',
+        zone: 'Tengah Kawasan — Selatan Puslit Biologi', pos: [12, 0, -24], size: [18, 6, 16],
+        desc: 'Wahana edukasi ilmu pengetahuan satwa modern di tengah KST Cibinong. Sesuai informasi Humas BRIN, Animalium dikelola oleh pihak ketiga sehingga kunjungan bersifat opsional dan berbayar (±Rp95.000/orang).',
+        groups: ['Lobby & Aviary Satwa', 'Zona Mamalia & Reptil', 'Edukasi Sains Satwa'],
+        facilities: ['Kubah Aviary Modern', 'Museum Anatomi & Satwa', 'Area Kafe & Edukasi'],
+        topics: ['Kunjungan opsional setelah rangkaian resmi Lab HPC selesai (12.00 WIB)', 'Tiket masuk kisaran Rp95.000/orang (pihak ketiga)'],
+        prodi: ['Biologi', 'Seluruh Peserta (Opsional)'],
+        kerjasama: ['Media edukasi populer sains satwa untuk mahasiswa & masyarakat'],
+        questions: [
+          'Apakah tersedia potongan harga rombongan mahasiswa jika berkunjung ke Animalium?',
+          'Berapa rata-rata durasi tur edukasi di dalam kawasan Animalium?',
+          'Apakah bus rombongan bisa parkir di dekat area Animalium setelah dari Lab HPC?'
+        ]
+      },
+      {
+        id: 'danau', badge: 'KRC', cluster: 'fasilitas', pin: true,
+        name: 'Danau Dora & Kebun Raya Cibinong (Ecopark)', shortName: 'Danau Dora & Kebun Raya',
+        zone: 'Timur Laut KST — Area Konservasi & Ecopark', pos: [66, 0, -18], size: [26, 2, 22],
+        desc: 'Kawasan ruang terbuka hijau, danau ecopark, dan koleksi tumbuhan konservasi di sisi timur laut KST Soekarno Cibinong yang berdekatan dengan Sungai Cikeas.',
+        groups: ['Danau Dora Ecopark', 'Koleksi Tumbuhan Ekoregion', 'Jalur Jogging & Edukasi'],
+        facilities: ['Jembatan Kayu & Dermaga Danau', 'Taman Koleksi Flora', 'Area Istirahat & Masjid'],
+        topics: ['Ekosistem danau percontohan riset limnologi', 'Konservasi flora dataran rendah'],
+        prodi: ['Biologi', 'Seluruh Peserta'],
+        kerjasama: ['Kegiatan pengabdian lingkungan atau edukasi konservasi mahasiswa FST'],
+        questions: [
+          'Apakah area Ecopark Danau Dora terbuka untuk foto rombongan seusai kunjungan resmi?',
+          'Koleksi flora khas apa saja yang menjadi ikon Kebun Raya Cibinong?',
+          'Bagaimana aturan menjaga kebersihan di zona konservasi Ecopark?'
+        ]
+      },
+      {
+        id: 'prbb_note', badge: 'ORNM', cluster: 'fasilitas', pin: true,
+        name: 'Lab Fisik PR Biomassa & Bioproduk (ORNM)', shortName: 'Lab Fisik PRBB (Catatan ORNM)',
+        zone: 'Timur Kawasan — Jl. LIPI (Catatan Fisik 6 OR)', pos: [66, 0, 14], size: [14, 8, 10],
+        desc: 'CATATAN PENTING: Secara fisik & historis (eks Puslit Biomaterial LIPI), gedung dan laboratorium PR Biomassa & Bioproduk berada di KST Cibinong. Namun, berdasarkan SK Kepala BRIN No. 246/I/HK/2025, home base administratifnya mengikuti OR Nanoteknologi & Material (ORNM) di KST Serpong B.J. Habibie — inilah alasan sebagian sumber menyebut ada 6 OR di Cibinong.',
+        groups: ['Biokomposit & Kayu', 'Biopolimer & Selulosa', 'Bioenergi Biomassa'],
+        facilities: ['Lab Pengujian Material & Komposit', 'Pilot Plant Bioproduk', 'Instrumen SEM & FTIR'],
+        topics: ['Pemanfaatan limbah biomassa menjadi biokomposit bernilai ekonomi', 'Pengembangan bioplastik ramah lingkungan'],
+        prodi: ['Kimia', 'Fisika', 'Biologi'],
+        kerjasama: ['Riset karakterisasi material biokomposit oleh mahasiswa Fisika/Kimia', 'Magang di laboratorium fisik Cibinong dengan administrasi ORNM'],
+        questions: [
+          'Apakah mahasiswa tetap bisa mendaftar magang di lab fisik PRBB Cibinong melalui portal ELSA?',
+          'Bagaimana koordinasi administrasi mahasiswa yang riset di PRBB Cibinong (home base Serpong)?',
+          'Inovasi bioproduk dari limbah pertanian apa yang sedang dikembangkan di sini?'
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES FOR REALISTIC 3D APPEARANCE
+    // =========================================================================
+    function createAsphaltTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(8, 0, 4, 256);
+      ctx.fillRect(244, 0, 4, 256);
+      ctx.fillStyle = '#fbbf24';
+      for (let y = 0; y < 256; y += 44) ctx.fillRect(125, y, 6, 24);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 14);
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7cb342';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(20,83,45,0.10)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(18, 18);
+      return tex;
+    }
+
+    function createFacadeTexture(accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, 256, 28);
+      ctx.fillStyle = '#1e293b';
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 5; col++) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.globalAlpha = 0.35;
+          ctx.fillRect(16 + col * 46, 46 + row * 48, 34, 30);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(16 + col * 46, 46 + row * 48, 34, 30);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    // =========================================================================
+    // 4. MAIN INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      if (typeof THREE === 'undefined') {
+        document.getElementById('loader').innerHTML =
+          '<p class="text-sm font-bold text-red-600">Gagal memuat Three.js. Periksa koneksi internet lalu muat ulang.</p>';
+        return;
+      }
+
+      const container = document.getElementById('canvas-container');
+      const labelsLayer = document.getElementById('labels-layer');
+
+      // Scene, Camera, Renderer (preserveDrawingBuffer for Foto 3D)
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#dbeafe');
+      scene.fog = new THREE.FogExp2('#dbeafe', 0.0022);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 1, 900);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const hemiLight = new THREE.HemisphereLight('#ffffff', '#64748b', 0.78);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight('#fffbeb', 1.15);
+      sunLight.position.set(110, 145, 95);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 20;
+      sunLight.shadow.camera.far = 420;
+      const d = 155;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      // Terrain Ground
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(360, 320),
+        new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.92 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Jl. Raya Jakarta-Bogor (West edge running North-South)
+      const mainRoad = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 280),
+        new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.85 })
+      );
+      mainRoad.rotation.x = -Math.PI / 2;
+      mainRoad.position.set(-88, 0.08, 0);
+      mainRoad.receiveShadow = true;
+      scene.add(mainRoad);
+
+      // Internal Road Network helper
+      const roadMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.88 });
+      function addRoad(x, z, w, l, rotY) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), roadMat);
+        m.rotation.x = -Math.PI / 2;
+        if (rotY) m.rotation.z = rotY;
+        m.position.set(x, 0.09, z);
+        m.receiveShadow = true;
+        scene.add(m);
+      }
+      // Entrance road to ICC & HPC
+      addRoad(-66, 66, 30, 7, 0);
+      addRoad(-20, 68, 64, 6.5, 0);
+      addRoad(-52, 74, 24, 6, 0); // Pintu keluar lane
+      // Internal north-south & Jl. Kp. Sampora + Jl. LIPI
+      addRoad(-12, 16, 6, 108, 0);
+      addRoad(24, -14, 6, 128, 0);
+      addRoad(18, -42, 76, 5.5, 0); // Jl. LIPI
+      addRoad(22, 40, 56, 5.5, 0);
+
+      // Gerbang Utama (Pintu Masuk & Keluar)
+      const gateGroup = new THREE.Group();
+      const pillarMat = new THREE.MeshStandardMaterial({ color: '#C8102E', roughness: 0.4 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(2, 7, 2), pillarMat);
+      p1.position.set(-78, 3.5, 61);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(2, 7, 2), pillarMat);
+      p2.position.set(-78, 3.5, 75);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 17), whiteMat);
+      beam.position.set(-78, 7.5, 68);
+      gateGroup.add(p1, p2, beam);
+      scene.add(gateGroup);
+
+      // Danau Dora (Northeast Lake)
+      const lakeMat = new THREE.MeshStandardMaterial({
+        color: '#0ea5e9',
+        roughness: 0.18,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 0.88
+      });
+      const lake = new THREE.Mesh(new THREE.CircleGeometry(21, 32), lakeMat);
+      lake.rotation.x = -Math.PI / 2;
+      lake.scale.set(1.25, 0.9, 1);
+      lake.position.set(66, 0.16, -18);
+      scene.add(lake);
+
+      // Sungai Cikeas (Far Southeast)
+      const riverCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(115, 0.14, -90),
+        new THREE.Vector3(106, 0.14, -20),
+        new THREE.Vector3(98, 0.14, 40),
+        new THREE.Vector3(75, 0.14, 105)
+      ]);
+      const river = new THREE.Mesh(
+        new THREE.TubeGeometry(riverCurve, 48, 3.2, 8, false),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.25 })
+      );
+      river.scale.y = 0.08;
+      scene.add(river);
+
+      // Procedural Trees (Kebun Raya, Hutan Riset Genomik, Perimeter)
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 });
+      const leafMat1 = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 });
+      const leafMat2 = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.85 });
+      function addTree(x, z, s) {
+        const g = new THREE.Group();
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 2.5 * s, 6), trunkMat);
+        t.position.y = 1.25 * s;
+        const c = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 * s, 0), Math.random() > 0.5 ? leafMat1 : leafMat2);
+        c.position.y = 3.8 * s;
+        c.castShadow = true;
+        g.add(t, c);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+      // Dense trees in Kebun Raya & Research Forest
+      for (let i = 0; i < 42; i++) {
+        addTree(44 + Math.random() * 52, -84 + Math.random() * 44, 0.8 + Math.random() * 0.7);
+      }
+      for (let i = 0; i < 28; i++) {
+        addTree(-72 + Math.random() * 34, 16 + Math.random() * 28, 0.8 + Math.random() * 0.65);
+      }
+
+      // Soft Drifting 3D Clouds
+      const clouds = [];
+      const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.82, roughness: 1 });
+      for (let i = 0; i < 7; i++) {
+        const cg = new THREE.Group();
+        for (let j = 0; j < 3; j++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(5 + Math.random() * 4, 10, 10), cloudMat);
+          puff.position.set(j * 5 - 5, Math.random() * 2, Math.random() * 3);
+          puff.scale.y = 0.55;
+          cg.add(puff);
+        }
+        cg.position.set(-140 + i * 48, 66 + Math.random() * 14, -90 + Math.random() * 160);
+        scene.add(cg);
+        clouds.push(cg);
+      }
+
+      // =========================================================================
+      // 5. BUILD ALL 21 PUSAT RISET & LANDMARKS
+      // =========================================================================
+      const interactiveMeshes = [];
+      const facadeCache = {};
+      function getFacadeMat(hex) {
+        if (!facadeCache[hex]) {
+          facadeCache[hex] = new THREE.MeshStandardMaterial({ map: createFacadeTexture(hex), roughness: 0.45 });
+        }
+        return facadeCache[hex];
+      }
+
+      let radarDish = null;
+      const iccBeacon = new THREE.Mesh(
+        new THREE.RingGeometry(13, 14.5, 32),
+        new THREE.MeshBasicMaterial({ color: '#C8102E', side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      iccBeacon.rotation.x = -Math.PI / 2;
+      iccBeacon.position.set(-46, 0.25, 62);
+      scene.add(iccBeacon);
+
+      const hpcBeacon = new THREE.Mesh(
+        new THREE.RingGeometry(11.5, 13.2, 32),
+        new THREE.MeshBasicMaterial({ color: '#C8102E', side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      hpcBeacon.rotation.x = -Math.PI / 2;
+      hpcBeacon.position.set(6, 0.25, 68);
+      scene.add(hpcBeacon);
+
+      LOCATIONS.forEach(loc => {
+        if (loc.id === 'danau') {
+          const hit = new THREE.Mesh(
+            new THREE.CylinderGeometry(20, 20, 2, 16),
+            new THREE.MeshBasicMaterial({ visible: false })
+          );
+          hit.position.set(loc.pos[0], 1, loc.pos[2]);
+          hit.userData.loc = loc;
+          scene.add(hit);
+          interactiveMeshes.push(hit);
+          return;
+        }
+
+        const clColor = CLUSTERS[loc.cluster].color;
+        const [w, h, l] = loc.size;
+        const group = new THREE.Group();
+        group.position.set(loc.pos[0], 0, loc.pos[2]);
+
+        // Concrete Plaza Base
+        const plaza = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 4, 0.3, l + 4),
+          new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.9 })
+        );
+        plaza.position.y = 0.15;
+        plaza.receiveShadow = true;
+        group.add(plaza);
+
+        if (loc.id === 'icc') {
+          // Curved Modern Gedung ICC
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), getFacadeMat('#C8102E'));
+          body.position.y = h / 2;
+          body.castShadow = true; body.receiveShadow = true;
+          body.userData.loc = loc;
+          group.add(body);
+          interactiveMeshes.push(body);
+
+          const roof = new THREE.Mesh(
+            new THREE.CylinderGeometry(l * 0.55, l * 0.55, w + 1.5, 18, 1, false, 0, Math.PI),
+            new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.2 })
+          );
+          roof.rotation.z = Math.PI / 2;
+          roof.position.y = h;
+          roof.scale.set(0.45, 1, 1);
+          group.add(roof);
+        } else if (loc.id === 'pr19') {
+          // Gedung Indraja / Lab HPC Mahameru (Server Center + Radar Dome)
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), getFacadeMat('#C8102E'));
+          body.position.y = h / 2;
+          body.castShadow = true; body.receiveShadow = true;
+          body.userData.loc = loc;
+          group.add(body);
+          interactiveMeshes.push(body);
+
+          // Solar/Cooling Units on Roof
+          const roofBox = new THREE.Mesh(
+            new THREE.BoxGeometry(w * 0.7, 1.4, l * 0.6),
+            new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4 })
+          );
+          roofBox.position.y = h + 0.7;
+          group.add(roofBox);
+        } else if (loc.id === 'pr20') {
+          // PR Geoinformatika with Rotating Satellite Radar Dish
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), getFacadeMat(clColor));
+          body.position.y = h / 2;
+          body.castShadow = true; body.receiveShadow = true;
+          body.userData.loc = loc;
+          group.add(body);
+          interactiveMeshes.push(body);
+
+          const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(2.8, 16, 12),
+            new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })
+          );
+          dome.position.set(0, h + 2, 0);
+          group.add(dome);
+
+          radarDish = new THREE.Group();
+          radarDish.position.set(0, h + 5.2, 0);
+          const dish = new THREE.Mesh(
+            new THREE.ConeGeometry(2.4, 1.3, 16, 1, true),
+            new THREE.MeshStandardMaterial({ color: '#C8102E', side: THREE.DoubleSide })
+          );
+          dish.rotation.x = Math.PI / 3;
+          radarDish.add(dish);
+          group.add(radarDish);
+        } else if (loc.id === 'animalium') {
+          // Animalium Twin Glass Domes
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 2.5, l),
+            new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.7 })
+          );
+          base.position.y = 1.25;
+          base.userData.loc = loc;
+          group.add(base);
+          interactiveMeshes.push(base);
+
+          const domeMat = new THREE.MeshStandardMaterial({ color: '#67e8f9', transparent: true, opacity: 0.65, roughness: 0.15 });
+          const d1 = new THREE.Mesh(new THREE.SphereGeometry(5.5, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+          d1.position.set(-4, 2.5, 0);
+          d1.userData.loc = loc;
+          const d2 = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+          d2.position.set(4.5, 2.5, 1);
+          d2.userData.loc = loc;
+          group.add(d1, d2);
+          interactiveMeshes.push(d1, d2);
+        } else if (loc.id === 'pr14') {
+          // GH Riset BRIN Translucent Greenhouses
+          const ghMat = new THREE.MeshStandardMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.72, roughness: 0.2 });
+          for (let i = -1; i <= 1; i++) {
+            const gh = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.5, l), ghMat);
+            gh.position.set(i * 5.2, 2.25, 0);
+            gh.castShadow = true;
+            gh.userData.loc = loc;
+            group.add(gh);
+            interactiveMeshes.push(gh);
+          }
+        } else {
+          // Standard Modern Research Building with OR Color Accent Roof
+          const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), getFacadeMat(clColor));
+          body.position.y = h / 2;
+          body.castShadow = true; body.receiveShadow = true;
+          body.userData.loc = loc;
+          group.add(body);
+          interactiveMeshes.push(body);
+
+          const roof = new THREE.Mesh(
+            new THREE.BoxGeometry(w + 0.6, 0.9, l + 0.6),
+            new THREE.MeshStandardMaterial({ color: clColor, roughness: 0.5 })
+          );
+          roof.position.y = h + 0.45;
+          group.add(roof);
+        }
+
+        scene.add(group);
+      });
+
+      // =========================================================================
+      // 6. ANIMATED UIN JAKARTA TOUR BUS & TRAFFIC ON JL. RAYA BOGOR
+      // =========================================================================
+      const busGroup = new THREE.Group();
+      const busBody = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 2.7, 7.6),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 })
+      );
+      busBody.position.y = 1.9;
+      busBody.castShadow = true;
+      const busStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(2.9, 0.85, 7.65),
+        new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.35 })
+      );
+      busStripe.position.y = 1.65;
+      const busGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(2.86, 0.95, 6.2),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.15 })
+      );
+      busGlass.position.y = 2.55;
+      busGroup.add(busBody, busStripe, busGlass);
+      scene.add(busGroup);
+
+      const busPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-88, 0.2, 42),   // Approach on Jl. Raya Bogor
+        new THREE.Vector3(-84, 0.2, 66),   // Turn into Pintu Masuk
+        new THREE.Vector3(-64, 0.2, 66),   // Past security
+        new THREE.Vector3(-46, 0.2, 73),   // Parkir 1: Gedung ICC Ruang 01
+        new THREE.Vector3(-22, 0.2, 70),   // Move toward Lab HPC
+        new THREE.Vector3(6, 0.2, 78),     // Parkir 2: Depan Gd. Indraja (Lab HPC)
+        new THREE.Vector3(-24, 0.2, 78),   // Return toward exit
+        new THREE.Vector3(-62, 0.2, 75),   // Pintu Keluar
+        new THREE.Vector3(-88, 0.2, 92)    // Exit to Jl. Raya Bogor
+      ]);
+
+      // Dashed Bus Route Visual Line
+      const routePoints = busPath.getPoints(90);
+      const routeGeo = new THREE.BufferGeometry().setFromPoints(routePoints);
+      const routeLine = new THREE.Line(
+        routeGeo,
+        new THREE.LineDashedMaterial({ color: '#C8102E', dashSize: 2.2, gapSize: 1.4 })
+      );
+      routeLine.computeLineDistances();
+      scene.add(routeLine);
+
+      // Traffic cars on Jl. Raya Bogor
+      const cars = [];
+      const carColors = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#e2e8f0'];
+      for (let i = 0; i < 6; i++) {
+        const car = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 1.3, 4.0),
+          new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length], roughness: 0.4 })
+        );
+        const dir = i % 2 === 0 ? 1 : -1;
+        car.position.set(dir === 1 ? -91.5 : -84.5, 0.75, -110 + i * 42);
+        car.userData = { dir, speed: 18 + Math.random() * 10 };
+        scene.add(car);
+        cars.push(car);
+      }
+
+      // =========================================================================
+      // 7. DYNAMIC 3D SELECTION ARC & VERTICAL BEACON
+      // =========================================================================
+      let selectionArc = null;
+      let selectionBeacon = null;
+      const iccOrigin = new THREE.Vector3(-46, 3, 62);
+
+      function updateSelectionArc(loc) {
+        if (selectionArc) {
+          scene.remove(selectionArc);
+          selectionArc.geometry.dispose();
+          selectionArc = null;
+        }
+        if (selectionBeacon) {
+          scene.remove(selectionBeacon);
+          selectionBeacon.geometry.dispose();
+          selectionBeacon = null;
+        }
+        if (!loc) return;
+        const clColor = CLUSTERS[loc.cluster].color;
+
+        selectionBeacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.3, 2.2, 26, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: clColor, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+        );
+        selectionBeacon.position.set(loc.pos[0], 13, loc.pos[2]);
+        scene.add(selectionBeacon);
+
+        if (loc.id === 'icc') return;
+        const target = new THREE.Vector3(loc.pos[0], 3, loc.pos[2]);
+        const mid = iccOrigin.clone().lerp(target, 0.5);
+        mid.y = Math.max(18, iccOrigin.distanceTo(target) * 0.24);
+        const arcCurve = new THREE.QuadraticBezierCurve3(iccOrigin, mid, target);
+        selectionArc = new THREE.Mesh(
+          new THREE.TubeGeometry(arcCurve, 44, 0.35, 8, false),
+          new THREE.MeshBasicMaterial({ color: clColor, transparent: true, opacity: 0.85 })
+        );
+        scene.add(selectionArc);
+      }
+
+      // =========================================================================
+      // 8. SMOOTH CUSTOM ORBIT / PAN / ZOOM CAMERA CONTROLLER
+      // =========================================================================
+      const camState = {
+        target: new THREE.Vector3(4, 0, 8),
+        radius: 175,
+        theta: -0.25,
+        phi: 0.92,
+        flyActive: false,
+        flyFromPos: new THREE.Vector3(),
+        flyToPos: new THREE.Vector3(),
+        flyFromTarget: new THREE.Vector3(),
+        flyToTarget: new THREE.Vector3(),
+        flyT: 0
+      };
+
+      function updateCameraFromSpherical() {
+        const sinPhi = Math.sin(camState.phi);
+        camera.position.set(
+          camState.target.x + camState.radius * sinPhi * Math.sin(camState.theta),
+          camState.target.y + camState.radius * Math.cos(camState.phi),
+          camState.target.z + camState.radius * sinPhi * Math.cos(camState.theta)
+        );
+        camera.lookAt(camState.target);
+      }
+      updateCameraFromSpherical();
+
+      function flyToCamera(posArr, targetArr) {
+        followBus = false;
+        updateFollowBtn();
+        camState.flyFromPos.copy(camera.position);
+        camState.flyToPos.set(posArr[0], posArr[1], posArr[2]);
+        camState.flyFromTarget.copy(camState.target);
+        camState.flyToTarget.set(targetArr[0], targetArr[1], targetArr[2]);
+        camState.flyT = 0;
+        camState.flyActive = true;
+      }
+
+      let isDragging = false;
+      let isPanning = false;
+      let prevMouse = { x: 0, y: 0 };
+      let downPos = { x: 0, y: 0 };
+
+      container.addEventListener('pointerdown', e => {
+        isDragging = true;
+        isPanning = e.button === 2 || e.shiftKey;
+        prevMouse = { x: e.clientX, y: e.clientY };
+        downPos = { x: e.clientX, y: e.clientY };
+        camState.flyActive = false;
+        if (followBus) { followBus = false; updateFollowBtn(); }
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouse.x;
+        const dy = e.clientY - prevMouse.y;
+        prevMouse = { x: e.clientX, y: e.clientY };
+
+        if (isPanning) {
+          const panSpeed = camState.radius * 0.0014;
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+          const forward = new THREE.Vector3(-Math.sin(camState.theta), 0, -Math.cos(camState.theta));
+          camState.target.addScaledVector(right, -dx * panSpeed);
+          camState.target.addScaledVector(forward, dy * panSpeed);
+        } else {
+          camState.theta -= dx * 0.0065;
+          camState.phi = Math.max(0.22, Math.min(1.42, camState.phi - dy * 0.0065));
+        }
+        updateCameraFromSpherical();
+      });
+
+      window.addEventListener('pointerup', e => {
+        if (!isDragging) return;
+        isDragging = false;
+        const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (moved < 6 && e.target === renderer.domElement) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+      });
+
+      container.addEventListener('contextmenu', e => e.preventDefault());
+      container.addEventListener('wheel', e => {
+        e.preventDefault();
+        camState.flyActive = false;
+        camState.radius = Math.max(32, Math.min(280, camState.radius + e.deltaY * 0.14));
+        updateCameraFromSpherical();
+      }, { passive: false });
+
+      // Raycasting for 3D Building Clicks
+      const raycaster = new THREE.Raycaster();
+      const mouseNDC = new THREE.Vector2();
+      function handleCanvasClick(cx, cy) {
+        mouseNDC.x = (cx / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(cy / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.loc) {
+          selectLocation(hits[0].object.userData.loc, true);
+        }
+      }
+
+      // =========================================================================
+      // 9. FLOATING 2D PROJECTED PIN LABELS
+      // =========================================================================
+      let showLabels = true;
+      const pinElements = [];
+
+      LOCATIONS.filter(l => l.pin).forEach(loc => {
+        const cl = CLUSTERS[loc.cluster];
+        const el = document.createElement('div');
+        el.className = 'pin-label';
+        el.innerHTML = `
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full shadow-md border border-white/90 text-[10.5px] font-extrabold text-white" style="background:${cl.color}">
+            <span>${loc.shortName}</span>
+          </div>
+          <div class="w-0 h-0 mx-auto border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px]" style="border-top-color:${cl.color}"></div>
+        `;
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          selectLocation(loc, true);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, loc, vec: new THREE.Vector3(loc.pos[0], loc.size[1] + 3.5, loc.pos[2]) });
+      });
+
+      function updatePins() {
+        pinElements.forEach(p => {
+          if (!showLabels) { p.el.style.display = 'none'; return; }
+          const v = p.vec.clone().project(camera);
+          if (v.z > 1) { p.el.style.display = 'none'; return; }
+          const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+          p.el.style.display = 'block';
+          p.el.style.left = x + 'px';
+          p.el.style.top = y + 'px';
+        });
+      }
+
+      // =========================================================================
+      // 10. UI DIRECTORY (5 OR ACCORDION) & 3-TAB DETAIL DRAWER
+      // =========================================================================
+      let activeFilter = 'all';
+      let searchQuery = '';
+      let selectedLoc = null;
+      const collapsedORs = {};
+
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2000);
+      }
+
+      function copyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Pertanyaan disalin ke clipboard!');
+        } catch (err) {
+          showToast('Gagal menyalin teks.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function renderDirectory() {
+        const list = document.getElementById('dir-list');
+        const q = searchQuery.trim().toLowerCase();
+        list.innerHTML = '';
+
+        const keysToRender = activeFilter === 'all' ? CLUSTER_ORDER : [activeFilter];
+        let totalShown = 0;
+
+        keysToRender.forEach(clKey => {
+          const cl = CLUSTERS[clKey];
+          const items = LOCATIONS.filter(loc => {
+            if (loc.cluster !== clKey) return false;
+            if (!q) return true;
+            return (
+              loc.name.toLowerCase().includes(q) ||
+              loc.zone.toLowerCase().includes(q) ||
+              cl.label.toLowerCase().includes(q) ||
+              cl.acronym.toLowerCase().includes(q) ||
+              (loc.prodi || []).some(p => p.toLowerCase().includes(q))
+            );
+          });
+          if (items.length === 0) return;
+          totalShown += items.length;
+
+          const isCollapsed = !q && collapsedORs[clKey];
+          const section = document.createElement('div');
+          section.className = 'rounded-xl border border-slate-200/80 bg-white/85 overflow-hidden shadow-sm';
+
+          const header = document.createElement('div');
+          header.className = 'px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer select-none';
+          header.style.backgroundColor = cl.color + '14';
+          header.style.borderLeft = '4px solid ' + cl.color;
+          header.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <i class="fa-solid ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'} text-[10px] shrink-0" style="color:${cl.color}"></i>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded text-white shrink-0" style="background:${cl.color}">${cl.acronym}</span>
+                  <span class="text-[10.5px] font-extrabold text-slate-800 truncate">${cl.label.replace(' (' + cl.acronym + ')', '')}</span>
+                </div>
+                <p class="text-[9.5px] text-slate-500 truncate mt-0.5">${cl.kantor}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-[10px] font-extrabold text-slate-600 bg-white/90 px-1.5 py-0.5 rounded-md border border-slate-200">${items.length}</span>
+              <button class="focus-or-btn w-6 h-6 rounded-lg bg-white hover:bg-slate-900 hover:text-white text-slate-600 border border-slate-200 flex items-center justify-center text-[10px] transition" title="Fokus Zona ${cl.acronym}">
+                <i class="fa-solid fa-crosshairs"></i>
+              </button>
+            </div>
+          `;
+          header.querySelector('.focus-or-btn').addEventListener('click', e => {
+            e.stopPropagation();
+            flyToCamera(cl.camPos, cl.camTarget);
+            showToast('Fokus zona: ' + cl.label);
+          });
+          header.addEventListener('click', () => {
+            collapsedORs[clKey] = !collapsedORs[clKey];
+            renderDirectory();
+          });
+          section.appendChild(header);
+
+          if (!isCollapsed) {
+            const body = document.createElement('div');
+            body.className = 'p-1.5 space-y-1 bg-white/75';
+            items.forEach(loc => {
+              const isMain = loc.id === 'pr19';
+              const item = document.createElement('button');
+              item.className = `w-full text-left p-2 rounded-lg border transition flex items-center gap-2 ${
+                isMain ? 'bg-red-50/90 hover:bg-red-100/90 border-red-200' : 'bg-white/90 hover:bg-slate-50 border-slate-100'
+              }`;
+              item.innerHTML = `
+                <span class="w-6 h-6 rounded-md text-white font-display font-black text-[9px] flex items-center justify-center shrink-0" style="background:${cl.color}">${loc.badge}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1">
+                    <p class="text-[11px] font-extrabold text-slate-800 truncate">${loc.name}</p>
+                    ${isMain ? '<span class="px-1.5 py-0.5 rounded bg-[#C8102E] text-white text-[8.5px] font-black shrink-0">UTAMA</span>' : ''}
+                  </div>
+                  <p class="text-[9.5px] text-slate-500 truncate">${loc.zone}</p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[9px] text-slate-400"></i>
+              `;
+              item.addEventListener('click', () => {
+                selectLocation(loc, true);
+                if (window.innerWidth < 768) document.getElementById('dir-panel').classList.add('hidden');
+              });
+              body.appendChild(item);
+            });
+            section.appendChild(body);
+          }
+
+          list.appendChild(section);
+        });
+
+        if (totalShown === 0) {
+          list.innerHTML = '<p class="text-center text-xs text-slate-400 py-6">Tidak ada PR/OR yang cocok.</p>';
+        }
+      }
+
+      function selectLocation(loc, doFly) {
+        selectedLoc = loc;
+        const cl = CLUSTERS[loc.cluster];
+        updateSelectionArc(loc);
+
+        if (doFly) {
+          flyToCamera([loc.pos[0] + 24, 34, loc.pos[2] + 38], [loc.pos[0], 3, loc.pos[2]]);
+        }
+
+        // Populate 3-Tab Detail Drawer
+        const card = document.getElementById('detail-card');
+        card.classList.remove('hidden');
+        card.style.borderTopColor = cl.color;
+
+        const badgeEl = document.getElementById('detail-badge');
+        badgeEl.textContent = loc.badge;
+        badgeEl.style.background = cl.color;
+
+        const orEl = document.getElementById('detail-or');
+        orEl.textContent = cl.label;
+        orEl.style.background = cl.color + '18';
+        orEl.style.color = cl.color;
+
+        const skPill = document.getElementById('detail-sk-pill');
+        skPill.textContent = loc.cluster === 'fasilitas' ? 'Fasilitas / Catatan' : 'SK 246/I/HK/2025 • Home Base Cibinong';
+
+        document.getElementById('detail-title').textContent = loc.name;
+        document.getElementById('detail-kantor').textContent = cl.kantor + ' • ' + loc.zone;
+        document.getElementById('detail-desc').textContent = loc.desc;
+
+        // Groups
+        document.getElementById('detail-groups').innerHTML = loc.groups.map(g =>
+          `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10.5px] font-semibold text-slate-700">${g}</span>`
+        ).join('');
+
+        // Facilities
+        document.getElementById('detail-facilities').innerHTML = loc.facilities.map(f =>
+          `<li><i class="fa-solid fa-check text-[#C8102E] mr-1.5 text-[10px]"></i>${f}</li>`
+        ).join('');
+
+        // Topics
+        document.getElementById('detail-topics').innerHTML = loc.topics.map(t =>
+          `<li><i class="fa-solid fa-bolt text-amber-500 mr-1.5 text-[10px]"></i>${t}</li>`
+        ).join('');
+
+        // Prodi
+        document.getElementById('detail-prodi').innerHTML = loc.prodi.map(p =>
+          `<span class="px-2 py-0.5 rounded-md bg-red-50 border border-red-200/80 text-[10.5px] font-extrabold text-[#C8102E]">${p}</span>`
+        ).join('');
+
+        // Kerjasama
+        document.getElementById('detail-kerjasama').innerHTML = loc.kerjasama.map(k =>
+          `<li><i class="fa-solid fa-handshake-angle text-[#C8102E] mr-1.5 text-[10px]"></i>${k}</li>`
+        ).join('');
+
+        // Questions with Copy buttons
+        const qBox = document.getElementById('detail-questions');
+        qBox.innerHTML = '';
+        loc.questions.forEach((q, idx) => {
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-white border border-slate-200/90 flex items-start justify-between gap-2 shadow-sm';
+          row.innerHTML = `
+            <p class="text-[11.5px] text-slate-700 leading-snug"><strong class="text-[#C8102E]">${idx + 1}.</strong> "${q}"</p>
+            <button class="copy-q-btn shrink-0 px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#C8102E] hover:text-white text-slate-600 text-[10px] font-bold transition" title="Salin pertanyaan">
+              <i class="fa-regular fa-copy"></i> Salin
+            </button>
+          `;
+          row.querySelector('.copy-q-btn').addEventListener('click', () => copyText(q));
+          qBox.appendChild(row);
+        });
+
+        // Distance from Gedung ICC
+        const distMeters = Math.round(Math.hypot(loc.pos[0] - (-46), loc.pos[2] - 62) * 8);
+        document.getElementById('detail-distance').innerHTML = loc.id === 'icc'
+          ? '<i class="fa-solid fa-location-crosshairs mr-1 text-[#C8102E]"></i>Titik awal kedatangan & parkir Bus 1 (0 m).'
+          : `<i class="fa-solid fa-person-walking mr-1 text-[#C8102E]"></i>Estimasi ±${distMeters} m dari Gedung ICC Ruang 01 (${Math.max(2, Math.round(distMeters / 75))} menit jalan kaki / ±2 menit bus).`;
+      }
+
+      // Wire UI Buttons
+      document.getElementById('toggle-dir-btn').addEventListener('click', () => {
+        document.getElementById('dir-panel').classList.toggle('hidden');
+      });
+      document.getElementById('close-dir-btn').addEventListener('click', () => {
+        document.getElementById('dir-panel').classList.add('hidden');
+      });
+      document.getElementById('toggle-ornm-note').addEventListener('click', () => {
+        document.getElementById('ornm-note-body').classList.toggle('hidden');
+      });
+      document.getElementById('search-input').addEventListener('input', e => {
+        searchQuery = e.target.value;
+        renderDirectory();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            b.classList.remove('bg-[#C8102E]', 'text-white', 'font-extrabold');
+          });
+          btn.classList.add('bg-[#C8102E]', 'text-white', 'font-extrabold');
+          renderDirectory();
+        });
+      });
+
+      document.querySelectorAll('.detail-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.detail-tab-btn').forEach(b => {
+            b.classList.remove('bg-white', 'text-[#C8102E]', 'shadow-sm', 'font-extrabold');
+            b.classList.add('text-slate-600', 'font-bold');
+          });
+          btn.classList.add('bg-white', 'text-[#C8102E]', 'shadow-sm', 'font-extrabold');
+          btn.classList.remove('text-slate-600', 'font-bold');
+          document.querySelectorAll('.detail-tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById('tab-' + tab).classList.remove('hidden');
+        });
+      });
+
+      function closeDetail() {
+        document.getElementById('detail-card').classList.add('hidden');
+        updateSelectionArc(null);
+        selectedLoc = null;
+      }
+      document.getElementById('close-detail-btn').addEventListener('click', closeDetail);
+      document.getElementById('detail-close-footer-btn').addEventListener('click', closeDetail);
+      document.getElementById('detail-focus-btn').addEventListener('click', () => {
+        if (selectedLoc) selectLocation(selectedLoc, true);
+      });
+
+      // Labels Toggle
+      document.getElementById('toggle-labels-btn').addEventListener('click', function () {
+        showLabels = !showLabels;
+        this.classList.toggle('bg-[#C8102E]', showLabels);
+        this.classList.toggle('text-white', showLabels);
+        this.classList.toggle('text-slate-800', !showLabels);
+      });
+
+      // Lighting Presets
+      const lightingPresets = {
+        pagi: { sky: '#e0f2fe', sunColor: '#fff7ed', sunInt: 1.05, sunPos: [130, 85, 70], hemiInt: 0.72 },
+        siang: { sky: '#dbeafe', sunColor: '#fffbeb', sunInt: 1.18, sunPos: [110, 145, 95], hemiInt: 0.80 },
+        sore: { sky: '#ffedd5', sunColor: '#fdba74', sunInt: 1.10, sunPos: [-125, 65, 80], hemiInt: 0.65 }
+      };
+      document.querySelectorAll('.time-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = lightingPresets[btn.dataset.time];
+          scene.background.set(p.sky);
+          scene.fog.color.set(p.sky);
+          sunLight.color.set(p.sunColor);
+          sunLight.intensity = p.sunInt;
+          sunLight.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+          hemiLight.intensity = p.hemiInt;
+          document.querySelectorAll('.time-btn').forEach(b => {
+            b.classList.remove('bg-[#C8102E]', 'text-white', 'font-extrabold', 'shadow-sm');
+            b.classList.add('text-slate-600', 'font-bold');
+          });
+          btn.classList.add('bg-[#C8102E]', 'text-white', 'font-extrabold', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'font-bold');
+        });
+      });
+
+      // Camera Presets
+      const camPresets = {
+        all: [[-40, 118, 170], [4, 0, 8]],
+        utama: [[-20, 48, 128], [-18, 4, 66]],
+        orhl: [[10, 74, 16], [24, 4, -56]],
+        ork: [[-92, 48, 34], [-34, 4, -14]],
+        orpp: [[68, 46, 56], [22, 3, 2]],
+        danau: [[28, 42, 16], [66, 2, -26]]
+      };
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [p, t] = camPresets[btn.dataset.preset];
+          flyToCamera(p, t);
+          document.querySelectorAll('.preset-btn').forEach(b => {
+            b.classList.remove('bg-red-50', 'text-[#C8102E]', 'font-extrabold');
+            b.classList.add('text-slate-700', 'font-bold');
+          });
+          btn.classList.add('bg-red-50', 'text-[#C8102E]', 'font-extrabold');
+          btn.classList.remove('text-slate-700', 'font-bold');
+        });
+      });
+
+      // Bus Controls
+      let busPlaying = true;
+      let followBus = false;
+      let busProgress = 0;
+
+      function updateFollowBtn() {
+        const b = document.getElementById('bus-follow-btn');
+        b.classList.toggle('bg-slate-900', followBus);
+        b.classList.toggle('text-white', followBus);
+        b.classList.toggle('bg-slate-100', !followBus);
+        b.classList.toggle('text-slate-800', !followBus);
+      }
+
+      document.getElementById('bus-play-btn').addEventListener('click', function () {
+        busPlaying = !busPlaying;
+        this.innerHTML = busPlaying
+          ? '<i class="fa-solid fa-pause"></i><span>Jeda Bus</span>'
+          : '<i class="fa-solid fa-play"></i><span>Jalan Bus</span>';
+      });
+      document.getElementById('bus-follow-btn').addEventListener('click', () => {
+        followBus = !followBus;
+        camState.flyActive = false;
+        updateFollowBtn();
+      });
+
+      // Foto 3D PNG Screenshot
+      document.getElementById('photo-btn').addEventListener('click', () => {
+        renderer.render(scene, camera);
+        const link = document.createElement('a');
+        link.download = 'Peta_3D_BRIN_Cibinong_5OR_21PR.png';
+        link.href = renderer.domElement.toDataURL('image/png');
+        link.click();
+        showToast('Foto 3D berhasil diunduh (PNG)!');
+      });
+
+      renderDirectory();
+
+      // Hide loader smoothly
+      setTimeout(() => {
+        const loader = document.getElementById('loader');
+        loader.style.opacity = '0';
+        setTimeout(() => { loader.style.display = 'none'; }, 500);
+      }, 450);
+
+      // Resize Handling
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 11. ANIMATION LOOP
+      // =========================================================================
+      const clock = new THREE.Clock();
+      const statusTextEl = document.getElementById('bus-status-text');
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        // 1. Bus Animation & Live Status
+        if (busPlaying) {
+          const isPauseICC = busProgress > 0.34 && busProgress < 0.42;
+          const isPauseHPC = busProgress > 0.58 && busProgress < 0.66;
+          busProgress += dt * (isPauseICC || isPauseHPC ? 0.014 : 0.042);
+          if (busProgress >= 1) busProgress = 0;
+        }
+        const busPos = busPath.getPointAt(busProgress);
+        const busNext = busPath.getPointAt(Math.min(1, busProgress + 0.01));
+        busGroup.position.copy(busPos);
+        busGroup.lookAt(busNext);
+
+        if (busProgress < 0.28) {
+          statusTextEl.textContent = 'Bus UIN: Masuk via Pintu Masuk Jl. Raya Bogor';
+        } else if (busProgress < 0.44) {
+          statusTextEl.textContent = 'Bus UIN: Parkir di Gedung ICC Ruang 01 (09.00–10.30 WIB)';
+        } else if (busProgress < 0.57) {
+          statusTextEl.textContent = 'Bus UIN: Menuju Gedung Indraja (Lab HPC Mahameru)';
+        } else if (busProgress < 0.69) {
+          statusTextEl.textContent = 'Bus UIN: Parkir di Depan Gd. Indraja — Lab HPC (10.30–12.00 WIB)';
+        } else {
+          statusTextEl.textContent = 'Bus UIN: Keluar Kawasan via Pintu Keluar Jl. Raya Bogor';
+        }
+
+        if (followBus) {
+          const desired = busPos.clone().add(new THREE.Vector3(-18, 18, 26));
+          camera.position.lerp(desired, 0.06);
+          camState.target.lerp(busPos, 0.08);
+          camera.lookAt(camState.target);
+        } else if (camState.flyActive) {
+          camState.flyT = Math.min(1, camState.flyT + dt * 1.45);
+          const ease = 1 - Math.pow(1 - camState.flyT, 3);
+          camera.position.lerpVectors(camState.flyFromPos, camState.flyToPos, ease);
+          camState.target.lerpVectors(camState.flyFromTarget, camState.flyToTarget, ease);
+          camera.lookAt(camState.target);
+          if (camState.flyT >= 1) {
+            camState.flyActive = false;
+            const offset = camera.position.clone().sub(camState.target);
+            camState.radius = offset.length();
+            camState.theta = Math.atan2(offset.x, offset.z);
+            camState.phi = Math.acos(Math.max(-1, Math.min(1, offset.y / camState.radius)));
+          }
+        }
+
+        // 2. Traffic on Jl. Raya Bogor
+        cars.forEach(c => {
+          c.position.z += c.userData.dir * c.userData.speed * dt;
+          if (c.position.z > 130) c.position.z = -130;
+          if (c.position.z < -130) c.position.z = 130;
+        });
+
+        // 3. Radar, Beacons, Water & Clouds
+        if (radarDish) radarDish.rotation.y += dt * 1.4;
+        const pulse = 1 + Math.sin(elapsed * 3.5) * 0.12;
+        iccBeacon.scale.set(pulse, pulse, 1);
+        hpcBeacon.scale.set(pulse, pulse, 1);
+        if (selectionBeacon) {
+          selectionBeacon.rotation.y += dt * 1.2;
+          selectionBeacon.material.opacity = 0.22 + Math.abs(Math.sin(elapsed * 3)) * 0.22;
+        }
+        lake.position.y = 0.15 + Math.sin(elapsed * 2) * 0.03;
+        clouds.forEach(cl => {
+          cl.position.x += dt * 1.4;
+          if (cl.position.x > 165) cl.position.x = -165;
+        });
+
+        updatePins();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    };
+  </script>
+</body>
+</html>
