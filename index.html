@@ -21,8 +21,24 @@
       -webkit-user-select: none;
     }
     .font-display {
-  font-family: 'Syne', 'Plus Jakarta Sans', sans-serif !important;
-  letter-spacing: -0.01em !important;
+  font-family: 'Montserrat', 'Plus Jakarta Sans', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: #dc2626 !important;
+}
+
+/* Badge putih beraksen merah agar warna merah-putih tetap kontras di latar putih */
+.title-badge-putih {
+  display: inline-block;
+  background: #ffffff;
+  color: #dc2626;
+  border: 2px solid #dc2626;
+  border-radius: 6px;
+  padding: 1px 7px;
+  margin-right: 4px;
+  font-family: 'Montserrat', sans-serif !important;
+  font-weight: 900 !important;
+}
 }
 }
     #canvas-container {
@@ -98,7 +114,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="font-display font-black text-xs sm:text-sm text-slate-900 tracking-tight leading-tight truncate">
-          PETA 3D KST IR. H. SOEKARNO — BRIN CIBINONG
+          <span class="title-badge-putih">PETA 3D</span> KST IR. H. SOEKARNO — BRIN CIBINONG
         </h1>
         <p class="text-[10.5px] font-semibold text-slate-500 truncate">
           DEMA FST UIN Syarif Hidayatullah Jakarta • Senin, 14 Desember 2026
